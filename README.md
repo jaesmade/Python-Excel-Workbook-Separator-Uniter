@@ -2,6 +2,8 @@
 
 This application lets you select an Excel workbook, choose a worksheet, select one or more grouping columns, review detected groups, and generate a new workbook with one worksheet per unique grouping combination.
 
+Get the Windows executable from [GitHub Releases](https://github.com/jaesmade/Python-Excel-Workbook-Separator-Uniter/releases/latest) and see what changed in the [changelog](CHANGELOG.md).
+
 ## Features
 
 - Browse for Excel workbooks (.xlsx, .xlsm, .xls) or CSV files (.csv)
