@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.12 · 2026-12-01
+
+### Export summary
+
+- Each `.xlsx` and `.xls` export now ends with an **Export Summary** tab. It lists each exported group, its row count, and a link to its worksheet.
+- The summary and the save confirmation show how many rows were exported and how many were left out because their groups were unchecked. Reopening an export with **All sheets** skips the generated summary so its rows do not enter the next export.
+
+### Workbook handling
+
+- Excel imports preserve the distinction between `TRUE` and `1`, and between `FALSE` and `0`, when both appear in the same column.
+- Early single-worksheet `.xls` files can now be imported when they contain only values. If a formula is found, the app identifies its cell.
+- Before writing an `.xlsx` file, the app flags conflicting table headers such as `Name` and `name`, including conflicts across input files. The error names both headers so you can rename one and retry.
+
+### Help
+
+- **Help → Submit an issue** opens the project's GitHub issue tracker.
+
+Download **Excel.Arranger.exe** from the [v1.12 release](https://github.com/jaesmade/Python-Excel-Workbook-Separator-Uniter/releases/tag/v1.12). See the [full comparison with v1.11](https://github.com/jaesmade/Python-Excel-Workbook-Separator-Uniter/compare/v1.11...v1.12).
+
 ## v1.11 · 2026-11-23
 
 ### Workspace
