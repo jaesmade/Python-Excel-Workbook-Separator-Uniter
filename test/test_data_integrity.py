@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pytest
+import xlrd
 import xlwt
 from openpyxl import Workbook, load_workbook
 
@@ -145,6 +146,56 @@ def test_excel_preserves_text_numbers_and_dates(tmp_path):
         assert list(workbook.active.values)[1] == ("Sales", "00123", "NA", 42, datetime(2024, 5, 1))
     finally:
         workbook.close()
+
+
+@pytest.mark.parametrize("source_format", ["xlsx", "xls"])
+@pytest.mark.parametrize("output_format", ["xlsx", "xls"])
+def test_excel_preserves_mixed_boolean_and_numeric_cells(tmp_path, source_format, output_format):
+    source = tmp_path / f"source.{source_format}"
+    output = tmp_path / f"output.{output_format}"
+    values = [(True, 1), (1, True), (False, 0), (0, False)]
+    rows = [("Department", "Boolean first", "Number first"),
+            *(("Sales", *row) for row in values)]
+    if source_format == "xlsx":
+        workbook = Workbook()
+        workbook.active.title = "Staff"
+        for row in rows:
+            workbook.active.append(row)
+        workbook.save(source)
+        workbook.close()
+    else:
+        workbook = xlwt.Workbook()
+        sheet = workbook.add_sheet("Staff")
+        for row_index, row in enumerate(rows):
+            for col_index, value in enumerate(row):
+                sheet.write(row_index, col_index, value)
+        workbook.save(str(source))
+
+    table, _, _ = read_workbook_sheet(str(source), "Staff")
+    imported = list(table.iloc[:, 1:].itertuples(index=False, name=None))
+    assert imported == values
+    assert [[type(value) for value in row] for row in imported] == [
+        [bool, int], [int, bool], [bool, int], [int, bool],
+    ]
+
+    split_workbooks([str(source)], ALL_SHEETS, "Department", None, str(output))
+
+    if output_format == "xlsx":
+        workbook = load_workbook(output)
+        try:
+            exported = [[(cell.value, cell.data_type) for cell in row]
+                        for row in workbook["Sales"].iter_rows(min_row=2, min_col=2)]
+        finally:
+            workbook.close()
+        cell_types = {bool: "b", int: "n"}
+    else:
+        with xlrd.open_workbook(str(output)) as workbook:
+            sheet = workbook.sheet_by_name("Sales")
+            exported = [[(cell.value, cell.ctype) for cell in sheet.row(index)[1:]]
+                        for index in range(1, sheet.nrows)]
+        cell_types = {bool: xlrd.XL_CELL_BOOLEAN, int: xlrd.XL_CELL_NUMBER}
+
+    assert exported == [[(value, cell_types[type(value)]) for value in row] for row in values]
 
 
 @pytest.mark.parametrize("leading_rows", [[[]], [[], [" ", "\t"]]])

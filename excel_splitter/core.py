@@ -60,15 +60,18 @@ class _FormattedRow(tuple):
 
 def _parse_excel_sheet(workbook, sheet_name):
     raw = workbook.parse(sheet_name=sheet_name, header=None, dtype=object, keep_default_na=False)
-    # pandas converts error cells to NaN before its NA settings are applied.
-    # Recover their values and types from the native reader's worksheet.
+    # pandas converts errors to NaN and can reuse the first type it sees for
+    # equal values (True and 1, False and 0). Restore types from the worksheet.
     if workbook.engine == "xlrd":
         sheet = workbook.book.sheet_by_name(sheet_name)
-        errors = ((row, col, xlrd.error_text_from_code[sheet.cell_value(row, col)])
-                  for row in range(sheet.nrows) for col in range(sheet.ncols)
-                  if sheet.cell_type(row, col) == xlrd.XL_CELL_ERROR)
-        for row, col, value in errors:
-            raw.iat[row, col] = _ExcelError(value)
+        for row in range(sheet.nrows):
+            for col, (value, cell_type) in enumerate(zip(sheet.row_values(row), sheet.row_types(row))):
+                if cell_type == xlrd.XL_CELL_ERROR:
+                    raw.iat[row, col] = _ExcelError(xlrd.error_text_from_code[value])
+                elif cell_type == xlrd.XL_CELL_BOOLEAN:
+                    raw.iat[row, col] = bool(value)
+                elif cell_type == xlrd.XL_CELL_NUMBER and value in (0, 1) and isinstance(raw.iat[row, col], bool):
+                    raw.iat[row, col] = int(value)
         book = workbook.book
         formats = (
             (book.format_map[book.xf_list[sheet.cell_xf_index(row, col)].format_key].format_str
@@ -89,6 +92,12 @@ def _parse_excel_sheet(workbook, sheet_name):
                 for cell in row:
                     if cell.data_type == "e":
                         raw.iat[cell.row - 1, cell.column - 1] = _ExcelError(cell.value)
+                    elif cell.data_type == "b":
+                        raw.iat[cell.row - 1, cell.column - 1] = cell.value
+                    elif cell.data_type == "n" and cell.value in (0, 1):
+                        position = (cell.row - 1, cell.column - 1)
+                        if isinstance(raw.iat[position], bool):
+                            raw.iat[position] = int(cell.value)
                     row_formats.append(getattr(cell, "number_format", None))
                 formats.append(tuple(row_formats))
     raw.attrs["number_formats"] = _NumberFormats(formats)
