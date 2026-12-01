@@ -814,9 +814,18 @@ def split_input_tables(input_tables, department_column: str, id_number_column: s
         workbook.save(output_file)
         return result
 
-    xlsx_headers = [_normalize_xlsx_line_breaks(header) for header in combined_headers]
-    if len(xlsx_headers) != len(set(xlsx_headers)):
-        raise WorkbookProcessingError("Duplicate column headers after normalizing line breaks for XLSX output.")
+    xlsx_headers = []
+    seen_headers = {}
+    for header in combined_headers:
+        xlsx_header = _normalize_xlsx_line_breaks(header)
+        key = xlsx_header.casefold()
+        if key in seen_headers:
+            raise WorkbookProcessingError(
+                f"Duplicate column headers {seen_headers[key]!r} and {header!r} in XLSX output. "
+                "Rename one so the headers differ by more than case or line endings."
+            )
+        seen_headers[key] = header
+        xlsx_headers.append(xlsx_header)
 
     output_wb = Workbook(write_only=True)
     styles = xlsx_body_styles(output_wb, xlsx_headers)

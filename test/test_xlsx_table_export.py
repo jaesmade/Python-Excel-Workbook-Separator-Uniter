@@ -27,6 +27,25 @@ def test_error_like_header_is_exported_as_table_header_text(tmp_path):
         workbook.close()
 
 
+@pytest.mark.parametrize("sources", [
+    ["Department,Name,name\nSales,Ada,Grace\n"],
+    ["Department,Name\nSales,Ada\n", "Department,name\nSales,Grace\n"],
+], ids=["same-file", "across-files"])
+def test_case_only_table_headers_are_rejected_before_output_is_overwritten(tmp_path, sources):
+    paths = []
+    for index, csv_text in enumerate(sources):
+        path = tmp_path / f"staff_{index}.csv"
+        path.write_text(csv_text, encoding="utf-8")
+        paths.append(str(path))
+    output = tmp_path / "out.xlsx"
+    output.write_bytes(b"existing output")
+
+    with pytest.raises(WorkbookProcessingError, match="Duplicate column headers.*Name.*name"):
+        split_workbooks(paths, None, "Department", None, str(output))
+
+    assert output.read_bytes() == b"existing output"
+
+
 def test_oversized_table_header_is_rejected_before_output_is_overwritten(tmp_path):
     source = pd.DataFrame([["Sales", "value"]], columns=["Department", "H" * 256])
     output = tmp_path / "out.xlsx"
