@@ -7,7 +7,7 @@ import xlrd
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 from xlrd.biffh import XL_EOF, XL_FORMULA_OPCODES
-from xlrd.book import bofcodes
+from xlrd.book import Book, bofcodes
 
 
 def formula_cell(file_path, sheet_name):
@@ -30,29 +30,38 @@ def formula_cell(file_path, sheet_name):
             workbook.close()
         return None
 
-    workbook = xlrd.open_workbook(file_path, on_demand=True)
-    try:
-        if workbook.biff_version < 50 or workbook.mem is None:
-            raise ValueError("This older .xls format cannot be checked for formulas. Save it as .xlsx first.")
-        position = workbook._sh_abs_posn[workbook.sheet_names().index(sheet_name)]
-        depth = 0
-        while position + 4 <= len(workbook.mem):
-            opcode, length = struct.unpack_from("<HH", workbook.mem, position)
-            position += 4
-            if position + length > len(workbook.mem):
+    with xlrd.open_workbook(file_path, on_demand=True) as workbook:
+        sheet_index = workbook.sheet_names().index(sheet_name)
+        if workbook.biff_version <= 40:
+            # These files hold a single worksheet that starts at the beginning
+            # of the BIFF stream. xlrd releases that stream after eager loading.
+            with Book() as stream:
+                stream.biff2_8_load(filename=file_path)
+                return _biff_formula_cell(stream.mem, stream.base, stream.base + stream.stream_len)
+        if workbook.biff_version >= 50 and workbook.mem is not None:
+            return _biff_formula_cell(
+                workbook.mem, workbook._sh_abs_posn[sheet_index], workbook.base + workbook.stream_len
+            )
+        raise ValueError("This older .xls format cannot be checked for formulas. Save it as .xlsx first.")
+
+
+def _biff_formula_cell(stream, position, end):
+    depth = 0
+    while position + 4 <= end:
+        opcode, length = struct.unpack_from("<HH", stream, position)
+        position += 4
+        if position + length > end:
+            break
+        if opcode in bofcodes:
+            depth += 1
+        elif opcode == XL_EOF:
+            depth -= 1
+            if depth == 0:
+                return None
+        elif depth == 1 and opcode in XL_FORMULA_OPCODES:
+            if length < 4:
                 break
-            if opcode in bofcodes:
-                depth += 1
-            elif opcode == XL_EOF:
-                depth -= 1
-                if depth == 0:
-                    return None
-            elif depth == 1 and opcode in XL_FORMULA_OPCODES:
-                if length < 4:
-                    break
-                row, column = struct.unpack_from("<HH", workbook.mem, position)
-                return f"{get_column_letter(column + 1)}{row + 1}"
-            position += length
-        raise ValueError("This .xls worksheet could not be checked for formulas. Save it as .xlsx first.")
-    finally:
-        workbook.release_resources()
+            row, column = struct.unpack_from("<HH", stream, position)
+            return f"{get_column_letter(column + 1)}{row + 1}"
+        position += length
+    raise ValueError("This .xls worksheet could not be checked for formulas. Save it as .xlsx first.")

@@ -1,5 +1,6 @@
 """Formula inputs must never be silently converted to cached values or blanks."""
 
+from struct import pack
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -92,6 +93,32 @@ def test_xls_formula_is_rejected_in_selected_sheet(tmp_path):
 
     with pytest.raises(WorkbookProcessingError, match="(?i)formula"):
         split_workbooks([str(source)], "Staff", "Department", None, str(tmp_path / "out.xlsx"))
+
+
+@pytest.mark.parametrize("has_formula", [False, True])
+def test_biff2_worksheet_import_checks_formulas(tmp_path, has_formula):
+    def record(opcode, data=b""):
+        return pack("<HH", opcode, len(data)) + data
+
+    def label(row, column, value):
+        return record(4, pack("<HH3xB", row, column, len(value)) + value)
+
+    source = tmp_path / "staff.xls"
+    contents = record(9, pack("<HH", 2, 0x10))
+    contents += label(0, 0, b"Department") + label(0, 1, b"Amount")
+    contents += label(1, 0, b"Sales")
+    if has_formula:
+        contents += record(6, pack("<HH3xdBB", 1, 1, 5, 0, 3) + b"\x1e\x05\x00")
+    else:
+        contents += record(2, pack("<HH3xH", 1, 1, 5))
+    source.write_bytes(contents + record(10))
+
+    if has_formula:
+        with pytest.raises(WorkbookProcessingError, match="Formula found .* at B2"):
+            read_workbook_sheet(str(source), "Sheet 1")
+    else:
+        table, _, _ = read_workbook_sheet(str(source), "Sheet 1")
+        assert list(table.itertuples(index=False, name=None)) == [("Sales", 5)]
 
 
 def test_only_selected_worksheet_is_checked_for_formulas(tmp_path):
