@@ -64,7 +64,8 @@ class MultiSheetWorkbookTests(unittest.TestCase):
         workbook = load_workbook(path, read_only=True, data_only=True)
         try:
             result = []
-            for sheet in workbook:
+            for title in workbook.sheetnames[:-1]:
+                sheet = workbook[title]
                 rows = iter(sheet.iter_rows(values_only=True))
                 headers = next(rows)
                 result.extend(dict(zip(headers, row)) for row in rows)
@@ -324,7 +325,7 @@ class MultiSheetWorkbookTests(unittest.TestCase):
         self.assertEqual(result["created_sheets"], 2)
         self.assertEqual(result["processed_rows"], 3)
         with xlrd.open_workbook(output) as exported:
-            self.assertEqual(exported.sheet_names(), ["Sales", "Support"])
+            self.assertEqual(exported.sheet_names(), ["Sales", "Support", "Export Summary"])
             self.assertEqual(exported.sheet_by_name("Sales").col_values(1)[1:], [
                 "Alice", "Bob",
             ])

@@ -1078,9 +1078,7 @@ class ExcelSplitterApp(ctk.CTk):
                 correct_merged_values=correct_merged_values,
             )
 
-            created = result.get("created_sheets", 0)
-            processed = result.get("processed_rows", 0)
-            updates.put(("complete", temporary_path, created, processed, source_file, source_files))
+            updates.put(("complete", result, source_file, source_files))
             temporary_path = None
         except Exception as exc:
             if temporary_path and os.path.exists(temporary_path):
@@ -1103,7 +1101,8 @@ class ExcelSplitterApp(ctk.CTk):
         except queue.Empty:
             self.after(50, self._poll_generation, updates)
 
-    def _save_completed_workbook(self, temporary_path, created, processed, source_file, source_files=()):
+    def _save_completed_workbook(self, result, source_file, source_files=()):
+        temporary_path = result["output_file"]
         staging_path = None
         discard_generated = False
         try:
@@ -1126,8 +1125,10 @@ class ExcelSplitterApp(ctk.CTk):
             discard_generated = True
             message = (
                 "Workbook successfully created!\n\n"
-                f"{created} worksheets created\n"
-                f"{processed} records processed\n\n"
+                f"Groups exported: {result['created_sheets']:,}\n"
+                f"Rows exported: {result['processed_rows']:,}\n"
+                f"Rows left out: {result['rows_left_out']:,}\n\n"
+                f"See the {result['summary_sheet']} tab for group counts and sheet links.\n\n"
                 f"Saved to:\n{output_path}"
             )
             messagebox.showinfo("Success", message)

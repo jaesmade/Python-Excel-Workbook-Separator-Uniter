@@ -24,6 +24,7 @@ Get the Windows executable from [GitHub Releases](https://github.com/jaesmade/Py
 - Preserve source rows and headers in each generated sheet
 - Format generated sheets like the FULL DATAS attendance tables: dark blue headers, white bold text, Arial 11, alternating blue rows, fitted column widths, and frozen headers and leading columns
 - Generate the workbook first, then choose the output location in a Save As dialog
+- Find each exported group, its row count, and a link to its worksheet on the **Export Summary** tab
 
 ## Install dependencies
 
@@ -82,7 +83,9 @@ With `Combine duplicate groups` enabled, matching groups from different workshee
 
 Detected groups can be sorted alphabetically, by record count ascending, or by record count descending. The selected order is also used for the generated worksheets.
 
-Generated `.xlsx` worksheets include filterable Excel tables using `TableStyleMedium2`, 31-point header rows, and 23-point data rows. Known attendance columns use widths matched by header name, so reordered columns keep the appropriate width. Other columns fit their contents up to a readable maximum. Legacy `.xls` exports use equivalent cell colors, fonts, row heights, and frozen panes.
+The **Export Summary** tab follows the group worksheets. It shows how many rows were exported and how many were left out because their groups were unchecked. The totals cover nonblank data rows from the selected source worksheets. When you reopen an export in Excel Arranger, the app skips the generated summary tabs.
+
+Generated `.xlsx` group worksheets include filterable Excel tables using `TableStyleMedium2`, 31-point header rows, and 23-point data rows. Known attendance columns use widths matched by header name, so reordered columns keep the appropriate width. Other columns fit their contents up to a readable maximum. Legacy `.xls` exports use equivalent cell colors, fonts, row heights, and frozen panes.
 
 ## Review spelling suggestions
 

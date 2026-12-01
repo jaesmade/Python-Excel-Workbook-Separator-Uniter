@@ -31,7 +31,7 @@ def test_save_does_not_overwrite_source_selected_after_generation_started(tmp_pa
 
     with patch("excel_splitter.gui.main_window.messagebox.showinfo"):
         ExcelSplitterApp._save_completed_workbook(
-            app, str(generated), 1, 1, str(original_source), (str(original_source),)
+            app, {"output_file": str(generated)}, str(original_source), (str(original_source),)
         )
 
     assert new_source.read_bytes() == b"newly loaded source"

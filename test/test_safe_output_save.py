@@ -17,6 +17,13 @@ def make_app(destination):
     )
 
 
+def export_result(generated):
+    return {
+        "output_file": str(generated), "created_sheets": 1, "processed_rows": 1,
+        "rows_left_out": 0, "summary_sheet": "Export Summary",
+    }
+
+
 def test_interrupted_copy_preserves_existing_output_and_generated_workbook(tmp_path):
     generated = tmp_path / "generated.xlsx"
     generated.write_bytes(b"complete generated workbook")
@@ -30,7 +37,7 @@ def test_interrupted_copy_preserves_existing_output_and_generated_workbook(tmp_p
         raise OSError("copy interrupted")
 
     with patch("excel_splitter.gui.main_window.shutil.copyfile", side_effect=interrupted_copy):
-        ExcelSplitterApp._save_completed_workbook(app, str(generated), 1, 1, "source.xlsx")
+        ExcelSplitterApp._save_completed_workbook(app, export_result(generated), "source.xlsx")
 
     assert output.read_bytes() == b"previous workbook"
     assert generated.read_bytes() == b"complete generated workbook"
@@ -46,7 +53,7 @@ def test_successful_save_replaces_output_and_removes_generated_workbook(tmp_path
     app = make_app(output)
 
     with patch("excel_splitter.gui.main_window.messagebox.showinfo"):
-        ExcelSplitterApp._save_completed_workbook(app, str(generated), 1, 1, "source.xlsx")
+        ExcelSplitterApp._save_completed_workbook(app, export_result(generated), "source.xlsx")
 
     assert output.read_bytes() == b"complete generated workbook"
     assert not generated.exists()
@@ -62,7 +69,7 @@ def test_failed_replace_preserves_existing_output_and_generated_workbook(tmp_pat
 
     with patch("excel_splitter.gui.main_window.os.replace", side_effect=OSError("replace failed")), \
          patch("excel_splitter.gui.main_window.messagebox.showinfo"):
-        ExcelSplitterApp._save_completed_workbook(app, str(generated), 1, 1, "source.xlsx")
+        ExcelSplitterApp._save_completed_workbook(app, export_result(generated), "source.xlsx")
 
     assert output.read_bytes() == b"previous workbook"
     assert generated.read_bytes() == b"complete generated workbook"

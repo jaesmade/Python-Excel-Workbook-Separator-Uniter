@@ -107,7 +107,7 @@ def test_all_sheets_aligns_different_headers(tmp_path):
 
     assert result["processed_rows"] == 2
     workbook = pd.ExcelFile(output)
-    assert set(workbook.sheet_names) == {"Sales", "Support"}
+    assert set(workbook.sheet_names) == {"Sales", "Support", "Export Summary"}
     sales = pd.read_excel(output, sheet_name="Sales")
     support = pd.read_excel(output, sheet_name="Support")
     assert list(sales.columns) == ["Department", "Name", "Email"]
@@ -176,4 +176,4 @@ def test_generated_worksheets_follow_sort_order(tmp_path):
     )
 
     workbook = pd.ExcelFile(output)
-    assert workbook.sheet_names == ["gamma", "Alpha", "beta"]
+    assert workbook.sheet_names == ["gamma", "Alpha", "beta", "Export Summary"]

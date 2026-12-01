@@ -1,5 +1,6 @@
 """Integration tests for group paging and generation snapshots."""
 
+import gc
 import tempfile
 import time
 import unittest
@@ -138,6 +139,8 @@ class GuiRegressionTests(unittest.TestCase):
                 app.review_spelling_suggestions()
                 wait.assert_called_once()
             self.assertEqual(set(app.groups), {("JOB ORDER",), ("LABOR PAYROLL",), ("LABOR PAYYROLL",)})
+            # Finalize discarded Tk widgets on the Tk thread before starting the export worker.
+            gc.collect()
             with patch.object(app, "choose_output_location", return_value=str(output)), \
                  patch("excel_splitter.gui.main_window.messagebox.showinfo"), \
                  patch("excel_splitter.gui.main_window.messagebox.showerror") as showerror:
@@ -150,7 +153,7 @@ class GuiRegressionTests(unittest.TestCase):
                 showerror.assert_not_called()
             workbook = load_workbook(output, read_only=True, data_only=True)
             try:
-                self.assertEqual(set(workbook.sheetnames), {"JOB ORDER", "LABOR PAYROLL", "LABOR PAYYROLL"})
+                self.assertEqual(set(workbook.sheetnames), {"JOB ORDER", "LABOR PAYROLL", "LABOR PAYYROLL", "Export Summary"})
                 self.assertEqual(list(workbook["JOB ORDER"].values)[1:],
                                  [("JOB ORDER", "Alice"), ("JOB ORDER", "Amy"), ("JO ORDER", "Bob")])
             finally:
@@ -160,13 +163,14 @@ class GuiRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "source.csv"
             output = Path(folder) / "out.xlsx"
-            source.write_text("Department,Name\nSales,Alice\n", encoding="utf-8")
+            source.write_text("Department,Name\nSales,Alice\nSupport,Cara\n", encoding="utf-8")
             app = self.app
             app.file_paths = [str(source)]
             app.load_workbook(str(source))
+            app.selected_group_keys = {("Sales",)}
             source.write_text("Department,Name\nSales,Bob\n", encoding="utf-8")
             with patch.object(app, "choose_output_location", return_value=str(output)) as choose_output, \
-                 patch("excel_splitter.gui.main_window.messagebox.showinfo"), \
+                 patch("excel_splitter.gui.main_window.messagebox.showinfo") as showinfo, \
                  patch("excel_splitter.gui.main_window.messagebox.showerror") as showerror:
                 app.start_generation()
                 app.file_paths = [str(Path(folder) / "other.csv")]
@@ -178,6 +182,10 @@ class GuiRegressionTests(unittest.TestCase):
                 self.assertTrue(output.exists(), "Generation did not complete")
                 showerror.assert_not_called()
                 choose_output.assert_called_once_with(str(source))
+                message = showinfo.call_args.args[1]
+                self.assertIn("Rows exported: 1", message)
+                self.assertIn("Rows left out: 1", message)
+                self.assertIn("Export Summary", message)
             workbook = load_workbook(output, read_only=True, data_only=True)
             try:
                 self.assertEqual(list(workbook.active.values)[1], ("Sales", "Alice"))

@@ -59,7 +59,7 @@ class OutputCorrectionGuiTests(unittest.TestCase):
             self.app.file_paths = [str(Path(folder) / "different.xlsx")]
             with patch.object(self.app, "choose_output_location", return_value=str(source)), \
                  patch("excel_splitter.gui.main_window.messagebox.showerror") as error:
-                self.app._save_completed_workbook(str(temporary), 1, 1, "first.xlsx", ("first.xlsx", str(source)))
+                self.app._save_completed_workbook({"output_file": str(temporary)}, "first.xlsx", ("first.xlsx", str(source)))
             self.assertEqual(source.read_bytes(), b"original input")
             error.assert_called_once()
 

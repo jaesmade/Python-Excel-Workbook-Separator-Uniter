@@ -97,7 +97,7 @@ def test_export_uses_approved_mappings_and_preserves_original_cell_values(tmp_pa
     assert result["created_sheets"] == 1
     workbook = load_workbook(output, data_only=True)
     try:
-        assert workbook.sheetnames == ["JOB ORDER"]
+        assert workbook.sheetnames == ["JOB ORDER", "Export Summary"]
         assert list(workbook.active.values)[1:] == [("JO ORDER", "A"), ("JOB ORDER", "B")]
     finally:
         workbook.close()

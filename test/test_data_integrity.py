@@ -222,7 +222,7 @@ def test_xlsx_uses_first_populated_row_as_headers(tmp_path, leading_rows):
     assert headers == ["Department", "ID"]
     workbook = load_workbook(output)
     try:
-        assert workbook.sheetnames == ["Sales", "Support"]
+        assert workbook.sheetnames == ["Sales", "Support", "Export Summary"]
         for department, identifier, number_format in records:
             sheet = workbook[department]
             assert list(sheet.values) == [("Department", "ID"), (department, identifier)]
@@ -266,7 +266,7 @@ def test_same_named_sources_remain_separate_when_combining_is_disabled(tmp_path)
     workbook = load_workbook(output, data_only=True)
     try:
         assert result["created_sheets"] == 2
-        assert sorted(list(sheet.values)[1][1] for sheet in workbook) == ["Alice", "Bob"]
+        assert sorted(workbook[title]["B2"].value for title in workbook.sheetnames[:-1]) == ["Alice", "Bob"]
     finally:
         workbook.close()
 
@@ -290,6 +290,6 @@ def test_ambiguous_file_and_sheet_labels_remain_separate(tmp_path):
     workbook = load_workbook(output, data_only=True)
     try:
         assert result["created_sheets"] == 2
-        assert sorted(list(sheet.values)[1][1] for sheet in workbook) == ["Alice", "Bob"]
+        assert sorted(workbook[title]["B2"].value for title in workbook.sheetnames[:-1]) == ["Alice", "Bob"]
     finally:
         workbook.close()

@@ -60,7 +60,7 @@ def test_manual_merge_export_uses_preferred_name_and_keeps_original_cells(tmp_pa
                        grouping_columns=['Type'], value_mappings=mappings)
     workbook = load_workbook(output, data_only=True)
     try:
-        assert workbook.sheetnames == ['Combined']
+        assert workbook.sheetnames == ['Combined', 'Export Summary']
         assert list(workbook.active.values)[1:] == [('Alpha', 'A'), ('Zulu', 'B')]
     finally:
         workbook.close()

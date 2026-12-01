@@ -17,6 +17,7 @@ import xlwt
 from openpyxl import Workbook
 from openpyxl.cell import Cell
 
+from .export_summary import EXPORT_SUMMARY_MARKER, append_export_summary
 from .formula_check import formula_cell
 from .utils import SheetNameRegistry, detect_header_names, normalize_group_value, sanitize_sheet_name
 from .formatting import (
@@ -418,6 +419,9 @@ def _iter_input_tables(file_path: str, sheet_name: str | _SheetSelection | None)
                 )
             _ensure_no_formulas(file_path, source_sheet_name)
             raw = _parse_excel_sheet(workbook, source_sheet_name)
+            # Column D of an app-generated summary carries its import marker.
+            if sheet_name is ALL_SHEETS and not raw.empty and raw.shape[1] >= 4 and raw.iat[0, 3] == EXPORT_SUMMARY_MARKER:
+                continue
             yield source_sheet_name, _table_from_raw(raw, f"{os.path.basename(file_path)} - {source_sheet_name}")
 
 
@@ -721,13 +725,20 @@ def split_input_tables(input_tables, department_column: str, id_number_column: s
             "Reduce the number of input columns and try again."
         )
 
-    processed_rows = 0
     ordered_groups = preview_group_items(
         combined_groups, selected_groups, sort_mode, headers=combined_headers,
         grouping_columns=effective_columns if value_mappings else None,
         value_mappings=value_mappings, correct_merged_values=correct_merged_values,
     )
     total_groups = len(ordered_groups)
+    processed_rows = sum(len(rows) for _, _, rows in ordered_groups)
+    left_out_rows = sum(len(rows) for key, rows in combined_groups.items() if key not in selected_groups)
+    result = {
+        "created_sheets": total_groups,
+        "processed_rows": processed_rows,
+        "rows_left_out": left_out_rows,
+        "output_file": output_file,
+    }
 
     # Check Excel's text limits and measure XLSX column widths before writing.
     # A streaming worksheet must emit column dimensions ahead of its rows.
@@ -796,17 +807,12 @@ def split_input_tables(input_tables, department_column: str, id_number_column: s
                         sheet.write(row_num, col_num, "", style)
                     else:
                         sheet.write(row_num, col_num, value, style)
-                processed_rows += 1
-
             if progress_callback:
                 progress_callback(40 + int((index / total_groups) * 60), f"Creating: {display_name}")
 
+        result["summary_sheet"] = append_export_summary(workbook, ordered_groups, processed_rows, left_out_rows, legacy=True)
         workbook.save(output_file)
-        return {
-            "created_sheets": len(selected_groups),
-            "processed_rows": processed_rows,
-            "output_file": output_file,
-        }
+        return result
 
     xlsx_headers = [_normalize_xlsx_line_breaks(header) for header in combined_headers]
     if len(xlsx_headers) != len(set(xlsx_headers)):
@@ -824,17 +830,13 @@ def split_input_tables(input_tables, department_column: str, id_number_column: s
                 # The height is already in the XML. Release the row metadata too.
                 del target_sheet.row_dimensions[row_num]
             target_sheet.close()
-            processed_rows += len(rows)
             if progress_callback:
                 display_name = " - ".join(group_key)
                 progress_callback(40 + int((index / total_groups) * 60), f"Creating: {display_name}")
 
+        result["summary_sheet"] = append_export_summary(output_wb, ordered_groups, processed_rows, left_out_rows)
         output_wb.save(output_file)
     except BaseException:
         _discard_xlsx_streams(output_wb)
         raise
-    return {
-        "created_sheets": len(output_wb.worksheets),
-        "processed_rows": processed_rows,
-        "output_file": output_file,
-    }
+    return result

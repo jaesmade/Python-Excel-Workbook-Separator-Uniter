@@ -28,8 +28,8 @@ class WorksheetPreviewTests(unittest.TestCase):
             workbook = load_workbook(output, read_only=True)
             try:
                 self.assertEqual([item[0] for item in preview], expected_titles)
-                self.assertEqual(workbook.sheetnames, expected_titles)
-                self.assertEqual([sheet["A2"].value for sheet in workbook], departments)
+                self.assertEqual(workbook.sheetnames, [*expected_titles, "Export Summary"])
+                self.assertEqual([workbook[title]["A2"].value for title in expected_titles], departments)
             finally:
                 workbook.close()
 
@@ -44,7 +44,7 @@ class WorksheetPreviewTests(unittest.TestCase):
             core.split_workbooks([str(source)], core.ALL_SHEETS, "Department", None, str(output))
             workbook = load_workbook(output, read_only=True)
             try:
-                self.assertEqual([item[0] for item in preview], workbook.sheetnames)
+                self.assertEqual([item[0] for item in preview] + ["Export Summary"], workbook.sheetnames)
             finally:
                 workbook.close()
 
@@ -70,7 +70,7 @@ class WorksheetPreviewTests(unittest.TestCase):
                                  sort_mode=core.SORT_COUNT_DESCENDING)
             workbook = load_workbook(output, read_only=True, data_only=True)
             try:
-                self.assertEqual(workbook.sheetnames, [item[0] for item in preview])
+                self.assertEqual(workbook.sheetnames, [item[0] for item in preview] + ["Export Summary"])
                 for title, _key, rows in preview:
                     actual = list(workbook[title].values)
                     self.assertEqual(actual[0], tuple(headers))
