@@ -65,6 +65,7 @@ def test_settings_persist_and_keep_group_selection():
 @pytest.mark.parametrize(("label", "url"), [
     ("GitHub repository", "https://github.com/jaesmade/Python-Excel-Workbook-Separator-Uniter"),
     ("Version history", "https://github.com/jaesmade/Python-Excel-Workbook-Separator-Uniter/releases"),
+    ("Submit an issue", "https://github.com/jaesmade/Python-Excel-Workbook-Separator-Uniter/issues"),
 ])
 def test_help_menu_opens_project_links(label, url):
     with launch_app() as app, patch("webbrowser.open_new_tab", return_value=True) as browser:

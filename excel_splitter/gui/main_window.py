@@ -332,6 +332,10 @@ class ExcelSplitterApp(ctk.CTk):
         help_menu.add_command(
             label="Version history", command=lambda: open_project_link(self, "Version history", f"{PROJECT_URL}/releases"),
         )
+        help_menu.add_command(
+            label="Submit an issue",
+            command=lambda: open_project_link(self, "Submit an issue", f"{PROJECT_URL}/issues"),
+        )
 
     def _add_header_menu(self, menu_bar, label):
         background = menu_bar.cget("bg")
